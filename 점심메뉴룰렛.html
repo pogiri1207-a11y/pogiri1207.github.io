@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>점심메뉴 룰렛 - 오늘 뭐 먹지?</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 50%, #fecfef 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            border: 3px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .ui-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .ui-overlay > * {
+            pointer-events: auto;
+        }
+
+        .title {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 2.5em;
+            font-weight: bold;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.7);
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4, #45b7d1, #ffd700);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: titleGlow 2s ease-in-out infinite alternate;
+        }
+
+        @keyframes titleGlow {
+            0% { filter: drop-shadow(0 0 10px rgba(255, 107, 107, 0.5)); }
+            100% { filter: drop-shadow(0 0 20px rgba(78, 205, 196, 0.8)); }
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .control-btn {
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            border: none;
+            border-radius: 15px;
+            padding: 12px 24px;
+            font-size: 1em;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .control-btn:active {
+            transform: translateY(0);
+        }
+
+        .control-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .result-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            display: none;
+            backdrop-filter: blur(15px);
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            max-width: 400px;
+            width: 90%;
+        }
+
+        .result-text {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #ffd700;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+        }
+
+        .result-description {
+            font-size: 1.2em;
+            color: #ffffff;
+            margin-bottom: 30px;
+            line-height: 1.5;
+        }
+
+        .menu-customizer {
+            position: absolute;
+            top: 100px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            max-width: 250px;
+        }
+
+        .menu-customizer h3 {
+            color: #ffd700;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .menu-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            color: white;
+        }
+
+        .menu-item input[type="checkbox"] {
+            margin-right: 10px;
+            transform: scale(1.2);
+        }
+
+        .menu-item label {
+            cursor: pointer;
+            flex: 1;
+        }
+
+        .add-menu {
+            margin-top: 15px;
+            display: flex;
+            gap: 5px;
+        }
+
+        .add-menu input {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .add-menu button {
+            background: #4ecdc4;
+            border: none;
+            border-radius: 5px;
+            padding: 8px 12px;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .instructions {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.9em;
+            color: rgba(255, 255, 255, 0.8);
+            text-align: center;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px 20px;
+            border-radius: 10px;
+        }
+
+        .spinning {
+            animation: spin 0.1s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 1000px) {
+            .menu-customizer {
+                position: relative;
+                top: auto;
+                right: auto;
+                margin: 20px auto;
+                max-width: 90%;
+            }
+            
+            .title {
+                font-size: 2em;
+            }
+            
+            .controls {
+                gap: 15px;
+            }
+            
+            .control-btn {
+                padding: 10px 20px;
+                font-size: 0.9em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div class="ui-overlay">
+            <div class="title">🍽️ 점심메뉴 룰렛 🎯</div>
+            
+            <div class="menu-customizer">
+                <h3>메뉴 설정</h3>
+                <div id="menu-list">
+                    <div class="menu-item">
+                        <input type="checkbox" id="menu-0" checked>
+                        <label for="menu-0">한식</label>
+                    </div>
+                    <div class="menu-item">
+                        <input type="checkbox" id="menu-1" checked>
+                        <label for="menu-1">중식</label>
+                    </div>
+                    <div class="menu-item">
+                        <input type="checkbox" id="menu-2" checked>
+                        <label for="menu-2">일식</label>
+                    </div>
+                    <div class="menu-item">
+                        <input type="checkbox" id="menu-3" checked>
+                        <label for="menu-3">양식</label>
+                    </div>
+                    <div class="menu-item">
+                        <input type="checkbox" id="menu-4" checked>
+                        <label for="menu-4">분식</label>
+                    </div>
+                    <div class="menu-item">
+                        <input type="checkbox" id="menu-5" checked>
+                        <label for="menu-5">치킨</label>
+                    </div>
+                    <div class="menu-item">
+                        <input type="checkbox" id="menu-6" checked>
+                        <label for="menu-6">피자</label>
+                    </div>
+                    <div class="menu-item">
+                        <input type="checkbox" id="menu-7" checked>
+                        <label for="menu-7">햄버거</label>
+                    </div>
+                    <div class="menu-item">
+                        <input type="checkbox" id="menu-8" checked>
+                        <label for="menu-8">샐러드</label>
+                    </div>
+                    <div class="menu-item">
+                        <input type="checkbox" id="menu-9" checked>
+                        <label for="menu-9">라면</label>
+                    </div>
+                </div>
+                <div class="add-menu">
+                    <input type="text" id="new-menu" placeholder="메뉴 추가">
+                    <button onclick="addCustomMenu()">+</button>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="control-btn" id="spin-btn" onclick="spinRoulette()">🎯 룰렛 돌리기!</button>
+                <button class="control-btn" onclick="resetRoulette()">🔄 리셋</button>
+            </div>
+
+            <div class="instructions">
+                키보드 단축키: 스페이스바(룰렛 돌리기), R(리셋)
+            </div>
+
+            <div class="result-overlay" id="result-overlay">
+                <div class="result-text" id="result-text"></div>
+                <div class="result-description" id="result-description"></div>
+                <button class="control-btn" onclick="hideResult()">다시 돌리기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Phaser 게임 설정
+        const config = {
+            type: Phaser.AUTO,
+            width: 800,
+            height: 600,
+            parent: 'game-container',
+            backgroundColor: '#ff9a9e',
+            physics: {
+                default: 'arcade',
+                arcade: {
+                    gravity: { y: 0 },
+                    debug: false
+                }
+            },
+            scene: {
+                preload: preload,
+                create: create,
+                update: update
+            }
+        };
+
+        let gameScene;
+        let rouletteWheel;
+        let pointer;
+        let isSpinning = false;
+        let currentMenuItems = [];
+        let customMenus = [];
+
+        // 기본 메뉴 항목들
+        const defaultMenus = [
+            { name: '한식', color: 0xff6b6b, emoji: '🍚' },
+            { name: '중식', color: 0xff9f43, emoji: '🥢' },
+            { name: '일식', color: 0x5f27cd, emoji: '🍣' },
+            { name: '양식', color: 0x00d2d3, emoji: '🍝' },
+            { name: '분식', color: 0xff6348, emoji: '🍜' },
+            { name: '치킨', color: 0xfeca57, emoji: '🍗' },
+            { name: '피자', color: 0xff3838, emoji: '🍕' },
+            { name: '햄버거', color: 0xff9ff3, emoji: '🍔' },
+            { name: '샐러드', color: 0x1dd1a1, emoji: '🥗' },
+            { name: '라면', color: 0xfeca57, emoji: '🍜' }
+        ];
+
+        function preload() {
+            // 배경 그라데이션 생성
+            this.add.graphics()
+                .fillGradientStyle(0xff9a9e, 0xff9a9e, 0xfecfef, 0xfecfef)
+                .fillRect(0, 0, 800, 600);
+
+            // 파티클 시스템을 위한 텍스처 생성
+            this.add.graphics()
+                .fillStyle(0xffffff)
+                .fillCircle(4, 4, 4)
+                .generateTexture('particle', 8, 8);
+
+            this.add.graphics()
+                .fillStyle(0xffd700)
+                .fillCircle(6, 6, 6)
+                .generateTexture('sparkle', 12, 12);
+        }
+
+        function create() {
+            gameScene = this;
+
+            // 배경 애니메이션
+            createBackgroundAnimation(this);
+
+            // 룰렛 생성
+            createRoulette(this);
+
+            // 포인터 생성
+            createPointer(this);
+
+            // 파티클 시스템 생성
+            createParticleSystems(this);
+
+            // 키보드 입력 설정
+            this.input.keyboard.on('keydown', handleKeyInput, this);
+
+            // 초기 메뉴 설정
+            currentMenuItems = [...defaultMenus];
+            updateMenuItems();
+        }
+
+        function createBackgroundAnimation(scene) {
+            // 떠다니는 음식 아이콘들
+            const foodEmojis = ['🍕', '🍔', '🍜', '🍣', '🍚', '🥢', '🍝', '🍗', '🥗'];
+            
+            for (let i = 0; i < 15; i++) {
+                const food = scene.add.text(
+                    Phaser.Math.Between(0, 800),
+                    Phaser.Math.Between(0, 600),
+                    foodEmojis[Math.floor(Math.random() * foodEmojis.length)],
+                    {
+                        fontSize: Phaser.Math.Between(20, 40) + 'px',
+                        alpha: Phaser.Math.FloatBetween(0.3, 0.7)
+                    }
+                );
+                
+                scene.tweens.add({
+                    targets: food,
+                    y: food.y - 50,
+                    duration: Phaser.Math.Between(3000, 6000),
+                    yoyo: true,
+                    repeat: -1,
+                    ease: 'Sine.easeInOut'
+                });
+
+                scene.tweens.add({
+                    targets: food,
+                    rotation: Math.PI * 2,
+                    duration: Phaser.Math.Between(4000, 8000),
+                    repeat: -1,
+                    ease: 'Linear'
+                });
+            }
+        }
+
+        function createRoulette(scene) {
+            rouletteWheel = scene.add.container(400, 300);
+            updateRouletteGraphics();
+        }
+
+        function updateRouletteGraphics() {
+            if (!rouletteWheel || !gameScene) return;
+
+            rouletteWheel.removeAll();
+
+            const radius = 200;
+            const anglePerSection = (Math.PI * 2) / currentMenuItems.length;
+
+            // 룰렛 섹션들 생성
+            currentMenuItems.forEach((menu, index) => {
+                const startAngle = index * anglePerSection;
+                const endAngle = (index + 1) * anglePerSection;
+
+                // 섹션 그래픽
+                const section = gameScene.add.graphics();
+                section.fillStyle(menu.color, 0.8);
+                section.lineStyle(3, 0xffffff, 1);
+                section.moveTo(0, 0);
+                
+                for (let angle = startAngle; angle <= endAngle; angle += 0.1) {
+                    const x = Math.cos(angle) * radius;
+                    const y = Math.sin(angle) * radius;
+                    section.lineTo(x, y);
+                }
+                
+                section.closePath();
+                section.fillPath();
+
+                // 텍스트 라벨
+                const midAngle = startAngle + anglePerSection / 2;
+                const textX = Math.cos(midAngle) * (radius * 0.7);
+                const textY = Math.sin(midAngle) * (radius * 0.7);
+
+                const menuText = gameScene.add.text(textX, textY, menu.emoji + '\n' + menu.name, {
+                    fontSize: '16px',
+                    fill: '#ffffff',
+                    fontFamily: 'Arial',
+                    stroke: '#000000',
+                    strokeThickness: 2,
+                    align: 'center'
+                }).setOrigin(0.5);
+
+                rouletteWheel.add([section, menuText]);
+            });
+
+            // 중앙 원
+            const centerCircle = gameScene.add.graphics();
+            centerCircle.fillStyle(0xffffff, 0.9);
+            centerCircle.lineStyle(5, 0x333333, 1);
+            centerCircle.fillCircle(0, 0, 30);
+
+            rouletteWheel.add(centerCircle);
+        }
+
+        function createPointer(scene) {
+            pointer = scene.add.graphics();
+            pointer.fillStyle(0xff6b6b, 1);
+            pointer.lineStyle(3, 0xffffff, 1);
+            pointer.moveTo(0, -20);
+            pointer.lineTo(-15, 20);
+            pointer.lineTo(15, 20);
+            pointer.closePath();
+            pointer.fillPath();
+            pointer.setPosition(400, 100);
+        }
+
+        function createParticleSystems(scene) {
+            // 반짝임 파티클
+            sparkleParticles = scene.add.particles(400, 300, 'sparkle', {
+                speed: { min: 30, max: 100 },
+                scale: { start: 0.5, end: 0 },
+                alpha: { start: 1, end: 0 },
+                lifespan: 1000,
+                quantity: 15,
+                emitting: false
+            });
+        }
+
+        function update() {
+            // 게임 루프 업데이트
+        }
+
+        function updateMenuItems() {
+            currentMenuItems = [];
+            
+            // 체크된 기본 메뉴들 추가
+            defaultMenus.forEach((menu, index) => {
+                const checkbox = document.getElementById(`menu-${index}`);
+                if (checkbox && checkbox.checked) {
+                    currentMenuItems.push(menu);
+                }
+            });
+
+            // 커스텀 메뉴들 추가
+            customMenus.forEach(menu => {
+                currentMenuItems.push(menu);
+            });
+
+            // 최소 2개는 있어야 함
+            if (currentMenuItems.length < 2) {
+                currentMenuItems = defaultMenus.slice(0, 2);
+                // 체크박스도 업데이트
+                defaultMenus.forEach((_, index) => {
+                    const checkbox = document.getElementById(`menu-${index}`);
+                    if (checkbox) {
+                        checkbox.checked = index < 2;
+                    }
+                });
+            }
+
+            updateRouletteGraphics();
+        }
+
+        function spinRoulette() {
+            if (isSpinning || currentMenuItems.length === 0) return;
+
+            isSpinning = true;
+            document.getElementById('spin-btn').disabled = true;
+            document.getElementById('spin-btn').textContent = '돌리는 중...';
+
+            // 랜덤한 회전 각도 (최소 5바퀴)
+            const spins = 5 + Math.random() * 3;
+            const randomAngle = Math.random() * (Math.PI * 2);
+            const totalRotation = (Math.PI * 2 * spins) + randomAngle;
+
+            // 회전 애니메이션
+            gameScene.tweens.add({
+                targets: rouletteWheel,
+                rotation: totalRotation,
+                duration: 3000,
+                ease: 'Power2.easeOut',
+                onComplete: () => {
+                    // 결과 계산
+                    const finalAngle = (totalRotation % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+                    const sectionAngle = (Math.PI * 2) / currentMenuItems.length;
+                    const selectedIndex = Math.floor((Math.PI * 2 - finalAngle) / sectionAngle) % currentMenuItems.length;
+                    const selectedMenu = currentMenuItems[selectedIndex];
+
+                    // 결과 표시
+                    showResult(selectedMenu);
+                    
+                    isSpinning = false;
+                    document.getElementById('spin-btn').disabled = false;
+                    document.getElementById('spin-btn').textContent = '🎯 룰렛 돌리기!';
+                }
+            });
+
+            // 포인터 애니메이션
+            gameScene.tweens.add({
+                targets: pointer,
+                scaleX: 1.2,
+                scaleY: 1.2,
+                duration: 1500,
+                yoyo: true,
+                repeat: 1
+            });
+        }
+
+        function showResult(menu) {
+            const resultText = document.getElementById('result-text');
+            const resultDescription = document.getElementById('result-description');
+            const resultOverlay = document.getElementById('result-overlay');
+
+            resultText.textContent = menu.emoji + ' ' + menu.name;
+            resultDescription.textContent = `오늘 점심은 ${menu.name} 어떠세요?\n맛있게 드세요! 🍽️`;
+            resultOverlay.style.display = 'block';
+
+            // 파티클 효과
+            sparkleParticles.setPosition(400, 300);
+            sparkleParticles.explode();
+
+            // 결과 오버레이 애니메이션
+            resultOverlay.style.transform = 'translate(-50%, -50%) scale(0)';
+            setTimeout(() => {
+                resultOverlay.style.transition = 'transform 0.3s ease-out';
+                resultOverlay.style.transform = 'translate(-50%, -50%) scale(1)';
+            }, 100);
+        }
+
+        function hideResult() {
+            const resultOverlay = document.getElementById('result-overlay');
+            resultOverlay.style.transition = 'transform 0.3s ease-in';
+            resultOverlay.style.transform = 'translate(-50%, -50%) scale(0)';
+            
+            setTimeout(() => {
+                resultOverlay.style.display = 'none';
+            }, 300);
+        }
+
+        function resetRoulette() {
+            if (isSpinning) return;
+
+            rouletteWheel.rotation = 0;
+            hideResult();
+        }
+
+        function addCustomMenu() {
+            const input = document.getElementById('new-menu');
+            const menuName = input.value.trim();
+            
+            if (menuName === '') {
+                alert('메뉴 이름을 입력해주세요!');
+                return;
+            }
+
+            if (customMenus.length >= 10) {
+                alert('커스텀 메뉴는 최대 10개까지 추가할 수 있습니다!');
+                return;
+            }
+
+            // 랜덤 색상과 이모지 생성
+            const colors = [0xff6b6b, 0xff9f43, 0x5f27cd, 0x00d2d3, 0xff6348, 0xfeca57, 0xff3838, 0xff9ff3, 0x1dd1a1, 0x6c5ce7];
+            const emojis = ['🍽️', '🥘', '🍲', '🍱', '🍛', '🍳', '🥙', '🌮', '🌯', '🥪'];
+            
+            const newMenu = {
+                name: menuName,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                emoji: emojis[Math.floor(Math.random() * emojis.length)]
+            };
+
+            customMenus.push(newMenu);
+            updateMenuItems();
+            input.value = '';
+
+            // 새 메뉴 추가 애니메이션
+            const menuList = document.getElementById('menu-list');
+            const newMenuItem = document.createElement('div');
+            newMenuItem.className = 'menu-item';
+            newMenuItem.innerHTML = `
+                <input type="checkbox" id="custom-${customMenus.length - 1}" checked>
+                <label for="custom-${customMenus.length - 1}">${menuName}</label>
+            `;
+            menuList.appendChild(newMenuItem);
+
+            // 체크박스 이벤트 추가
+            const checkbox = newMenuItem.querySelector('input');
+            checkbox.addEventListener('change', function() {
+                setTimeout(updateMenuItems, 100);
+            });
+        }
+
+        function handleKeyInput(event) {
+            if (event.code === 'Space') {
+                event.preventDefault();
+                spinRoulette();
+            } else if (event.code === 'KeyR') {
+                resetRoulette();
+            }
+        }
+
+        // 전역 함수들
+        window.spinRoulette = spinRoulette;
+        window.resetRoulette = resetRoulette;
+        window.hideResult = hideResult;
+        window.addCustomMenu = addCustomMenu;
+
+        // 체크박스 이벤트 리스너 추가
+        document.addEventListener('DOMContentLoaded', function() {
+            for (let i = 0; i < 10; i++) {
+                const checkbox = document.getElementById(`menu-${i}`);
+                if (checkbox) {
+                    checkbox.addEventListener('change', function() {
+                        setTimeout(updateMenuItems, 100);
+                    });
+                }
+            }
+        });
+
+        // 게임 시작
+        const game = new Phaser.Game(config);
+
+        // 페이지 로드 시 안내 메시지
+        window.addEventListener('load', function() {
+            setTimeout(() => {
+                alert('🍽️ 점심메뉴 룰렛에 오신 것을 환영합니다!\n\n• 메뉴를 선택/해제할 수 있습니다\n• 커스텀 메뉴를 추가할 수 있습니다\n• 키보드 단축키: 스페이스바(룰렛 돌리기), R(리셋)');
+            }, 1000);
+        });
+    </script>
+</body>
+</html>
